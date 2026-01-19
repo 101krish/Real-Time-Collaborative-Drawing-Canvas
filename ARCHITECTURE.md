@@ -51,16 +51,55 @@ We use Socket.io for real-time communication. The protocol defines the following
 | `draw` | `{ path, color, width, tool, userId }` | Relayed final stroke for permanent rendering. |
 | `history-update` | `[ ...operations ]` | Sent after undo/redo to refresh the entire canvas state. |
 
-## 3. Undo/Redo Strategy
+## 3. Undo/Redo Architecture (Optimized)
 
-We implemented a **User-Specific Undo** system rather than a simple global rollback.
+We implemented a **Robust, Delta-Based, User-Specific** system.
 
-- **Storage**: The server maintains a linear history of all operations (`Room.history`). Each operation is tagged with the `userId` of the creator.
-- **Logic**: When User A triggers `undo`:
-    1. The server iterates backwards through the history.
-    2. It finds the *most recent* operation where `op.userId === User A`.
-    3. It removes that specific operation from the array.
-    4. **Consistency**: The server then emits `history-update` with the *entire* new history. Clients clear their canvas and replay the history to ensure the state is visually correct (e.g., in case User A's stroke was underneath User B's stroke).
+### Key Components:
+
+1.  **Persistent Identity (The "Refresh Fix")**:
+    *   **Problem**: `socket.id` changes on page refresh, breaking the link to previous drawings.
+    *   **Solution**: Client generates a `UUID` stored in `localStorage`. This ID is sent on connection (`join-room`). The Server uses this `userId` to tag all operations.
+    *   **Result**: Users can refresh the page and still Undo their previous session's work.
+
+2.  **Client-Side ID Generation (The "Latency Fix")**:
+    *   **Old Way**: Server generated IDs -> Client waited for round-trip -> Laggy Undo.
+    *   **New Way**: Client generates unique ID (`Date.now() + Random`) *immediately* upon stroke completion.
+    *   **Result**: Client adds to local history instantly. Undo is zero-latency because the client already knows the ID.
+
+3.  **Delta Updates (The "Bandwidth Fix")**:
+    *   **Old Way**: Undo -> Server sends entire history array (Heavy).
+    *   **New Way**: Undo -> Server sends `undo-op { id: "abc" }` (Tiny).
+    *   **Logic**:
+        *   Client listens for `undo-op`.
+        *   Finds operation by ID in local history.
+        *   Removes it and redraws locally.
+
+4.  **Race Condition Handling (The "First Stroke Fix")**:
+    *   **Problem**: `load-state` from server arrives *after* user has already drawn a line, overwriting local work.
+    *   **Solution**: On `load-state`, Client merges Server History + Local Unique Operations.
+    *   **Result**: Zero data loss during startup.
+
+### Flow Diagram
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Client
+    participant Server
+    
+    User->>Client: Draws Stroke
+    Client->>Client: Generate ID "op-123"
+    Client->>Client: Add to Reference History
+    Client->>Server: Emit 'draw' { id: "op-123", ... }
+    Server->>Server: Store op tagged with Persistent UserID
+    
+    User->>Client: Clicks Undo
+    Client->>Server: Emit 'undo'
+    Server->>Server: Find last op by Persistent UserID
+    Server->>Client: Emit 'undo-op' { id: "op-123" }
+    Client->>Client: Remove "op-123" & Redraw
+```
 
 ## 4. Performance Decisions
 

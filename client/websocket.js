@@ -38,4 +38,6 @@ export class SocketClient {
     emit(event, data) {
         this.socket.emit(event, data);
     }
+
+
 }

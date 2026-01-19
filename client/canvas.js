@@ -1,9 +1,10 @@
 export class Canvas {
-    constructor(containerElement, socket, widthPicker, colorPicker) {
+    constructor(containerElement, socket, widthPicker, colorPicker, userId) {
         this.container = containerElement;
         this.socket = socket;
         this.widthPicker = widthPicker;
         this.colorPicker = colorPicker;
+        this.userId = userId;
 
         this.tool = 'brush';
         this.isDrawing = false;
@@ -21,7 +22,7 @@ export class Canvas {
         this.setupInputListeners();
         this.setupSocketListeners();
 
-        this.requestAnimationFrame();
+
     }
 
     // Get or create layer for a user
@@ -60,6 +61,18 @@ export class Canvas {
         this.container.addEventListener('mousedown', (e) => this.startDrawing(e));
         this.container.addEventListener('mousemove', (e) => this.draw(e));
         window.addEventListener('mouseup', () => this.stopDrawing());
+
+        // Touch support
+        this.container.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // Prevent scrolling
+            this.startDrawing(e.touches[0]);
+        }, { passive: false });
+        this.container.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            this.draw(e.touches[0]);
+        }, { passive: false });
+        window.addEventListener('touchend', () => this.stopDrawing());
+        window.addEventListener('touchcancel', () => this.stopDrawing());
     }
 
     setupSocketListeners() {
@@ -184,7 +197,7 @@ export class Canvas {
         const pos = this.getPos(e);
         this.currentPath = [pos];
 
-        const ctx = this.getLayer(this.socket.socket.id);
+        const ctx = this.getLayer(this.userId);
         ctx.beginPath();
         ctx.moveTo(pos.x, pos.y);
 
@@ -208,7 +221,7 @@ export class Canvas {
 
         this.currentPath.push(pos);
 
-        const ctx = this.getLayer(this.socket.socket.id);
+        const ctx = this.getLayer(this.userId);
         ctx.lineTo(pos.x, pos.y);
         ctx.stroke();
 
@@ -225,7 +238,7 @@ export class Canvas {
         if (!this.isDrawing) return;
         this.isDrawing = false;
 
-        const ctx = this.getLayer(this.socket.socket.id);
+        const ctx = this.getLayer(this.userId);
         ctx.closePath();
 
         if (this.currentPath.length > 1) {
@@ -235,7 +248,7 @@ export class Canvas {
             }));
 
             const payload = {
-                type: 'draw', // Explicit type
+                type: 'draw',
                 id: Date.now().toString(36) + Math.random().toString(36).substr(2),
                 path: normalizedPath,
                 color: this.colorPicker.value,
@@ -243,9 +256,7 @@ export class Canvas {
                 tool: this.tool
             };
 
-            // Save to local history immediately so we can undo it later!
             this.history.push(payload);
-
             this.socket.emit('draw', payload);
         }
     }
@@ -319,6 +330,5 @@ export class Canvas {
         }
     }
 
-    requestAnimationFrame() {
-    }
+
 }

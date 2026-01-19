@@ -1,7 +1,11 @@
-// Room management logic will go here
+const fs = require('fs');
+const path = require('path');
+const DATA_FILE = path.join(__dirname, 'rooms.json');
+
 class RoomManager {
     constructor() {
         this.rooms = new Map();
+        this.loadRooms();
     }
 
     createRoom(roomId) {
@@ -11,13 +15,13 @@ class RoomManager {
                 history: [],      // Drawing history
                 undoStack: []     // Redo stack
             });
+            this.saveRooms();
         }
     }
 
     // Get or create a room instance.
-    // We treat rooms as ephemeral: created on first join, destroyed on last leave.
     joinRoom(roomId, socketId, user) {
-        if (!roomId || !socketId) return null; // Basic validation check
+        if (!roomId || !socketId) return null;
 
         if (!this.rooms.has(roomId)) {
             this.createRoom(roomId);
@@ -32,16 +36,46 @@ class RoomManager {
         const room = this.rooms.get(roomId);
         if (room) {
             room.users.delete(socketId);
-            // Cleanup: If the room is empty, delete it to free memory
-            if (room.users.size === 0) {
-                this.rooms.delete(roomId);
-            }
         }
     }
 
-    // Retrieve room state safely
     getRoom(roomId) {
         return this.rooms.get(roomId) || null;
+    }
+
+    saveRooms() {
+        const data = {};
+        this.rooms.forEach((room, id) => {
+            // We don't save connected users, only history
+            data[id] = {
+                history: room.history,
+                undoStack: room.undoStack
+            };
+        });
+
+        try {
+            fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+        } catch (e) {
+            console.error('Failed to save rooms:', e);
+        }
+    }
+
+    loadRooms() {
+        try {
+            if (fs.existsSync(DATA_FILE)) {
+                const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+                for (const [id, roomData] of Object.entries(data)) {
+                    this.rooms.set(id, {
+                        users: new Map(),
+                        history: roomData.history || [],
+                        undoStack: roomData.undoStack || []
+                    });
+                }
+                console.log(`Loaded ${this.rooms.size} rooms from disk.`);
+            }
+        } catch (e) {
+            console.error('Failed to load rooms:', e);
+        }
     }
 }
 

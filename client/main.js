@@ -3,10 +3,10 @@ import { Canvas } from './canvas.js';
 
 
 const getPersistentUserId = () => {
-    let id = localStorage.getItem('canvas_user_id');
+    let id = localStorage.getItem('userId');
     if (!id) {
-        id = 'user_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
-        localStorage.setItem('canvas_user_id', id);
+        id = Date.now().toString(36) + Math.random().toString(36).substr(2);
+        localStorage.setItem('userId', id);
     }
     return id;
 };
@@ -27,7 +27,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const eraserBtn = document.getElementById('eraser-btn');
     const usernameInput = document.getElementById('username-input');
 
-    const canvas = new Canvas(canvasContainer, socketClient, widthPicker, colorPicker);
+    const canvas = new Canvas(canvasContainer, socketClient, widthPicker, colorPicker, userId);
+    socketClient.canvas = canvas;
 
     // Tools
     brushBtn.addEventListener('click', () => {
@@ -54,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
     usernameInput.addEventListener('change', () => {
         const newName = usernameInput.value.trim();
         if (newName) {
-            socketClient.emit('update-username', newName); // We need to implement this on server
+            socketClient.emit('update-username', newName);
         }
     });
 
@@ -90,8 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 div.style.border = '2px solid #333';
                 // Update input if empty (initial load)
                 if (!usernameInput.value && user.username.startsWith('User-')) {
-                    // Maybe don't auto-fill random name to keep it clean, or do:
-                    // usernameInput.value = user.username;
+
                 }
             }
 

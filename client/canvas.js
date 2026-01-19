@@ -235,6 +235,7 @@ export class Canvas {
             }));
 
             const payload = {
+                type: 'draw', // Explicit type
                 id: Date.now().toString(36) + Math.random().toString(36).substr(2),
                 path: normalizedPath,
                 color: this.colorPicker.value,
@@ -311,7 +312,11 @@ export class Canvas {
         cursor.style.color = data.color || '#000';
         cursor.style.transform = `translate(${data.pos.x * this.container.clientWidth}px, ${data.pos.y * this.container.clientHeight}px)`;
 
-        // Update name badge if available (we handled names in main.js, but cursor name updates could be here too)
+        // Update name badge if available
+        const nameEl = cursor.querySelector('.user-name');
+        if (nameEl && data.username) {
+            nameEl.innerText = data.username;
+        }
     }
 
     requestAnimationFrame() {

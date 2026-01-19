@@ -3,10 +3,10 @@ import { Canvas } from './canvas.js';
 
 
 const getPersistentUserId = () => {
-    let id = localStorage.getItem('userId');
+    let id = sessionStorage.getItem('userId');
     if (!id) {
         id = Date.now().toString(36) + Math.random().toString(36).substr(2);
-        localStorage.setItem('userId', id);
+        sessionStorage.setItem('userId', id);
     }
     return id;
 };

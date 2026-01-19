@@ -19,14 +19,21 @@ class DrawingState {
 
     // Undo last operation for a specific user
     static undo(room, userId) {
+        console.log(`[DrawingState] undo requested for userId: ${userId}`);
         // Iterate backwards to find the last operation by this user
         for (let i = room.history.length - 1; i >= 0; i--) {
-            if (room.history[i].userId === userId) {
-                const op = room.history.splice(i, 1)[0];
-                room.undoStack.push(op); // We might want a user-specific undo stack later, but global bucket is fine for now
-                return op;
+            const op = room.history[i];
+            // Debugging: Check what we are comparing
+            // console.log(`Checking op ${op.id} by ${op.userId} vs ${userId}`); 
+
+            if (op.userId === userId) {
+                console.log(`[DrawingState] Found match! Removing op ${op.id}`);
+                const removedOp = room.history.splice(i, 1)[0];
+                room.undoStack.push(removedOp);
+                return removedOp;
             }
         }
+        console.log(`[DrawingState] No operation found for user ${userId}`);
         return null;
     }
 

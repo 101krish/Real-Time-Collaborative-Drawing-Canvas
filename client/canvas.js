@@ -108,7 +108,23 @@ export class Canvas {
         });
 
         this.socket.on('load-state', ({ history }) => {
-            this.history = history || []; // Sync local history
+            console.log('[CLIENT] Loading state from server...');
+            const serverHistory = history || [];
+
+            // RACE CONDITION FIX:
+            // If the user drew something BEFORE this packet arrived, "this.history" has those items.
+            // If we just do "this.history = serverHistory", we delete the user's fresh work locally.
+            // We must MERGE: Server History + (Local Items NOT in Server History).
+
+            const serverIds = new Set(serverHistory.map(op => op.id));
+            const localUniqueOps = this.history.filter(op => !serverIds.has(op.id));
+
+            if (localUniqueOps.length > 0) {
+                console.log(`[CLIENT] Merging ${localUniqueOps.length} local ops preserved during load.`);
+            }
+
+            this.history = [...serverHistory, ...localUniqueOps];
+
             this.clear();
             if (this.history) {
                 this.history.forEach(op => {
@@ -137,15 +153,21 @@ export class Canvas {
 
         // --- DELTA UPDATES FOR PERFORMANCE ---
         this.socket.on('undo-op', ({ id }) => {
+            console.log(`[CLIENT] Received undo-op for ID: ${id}`);
             // Remove op from local history
             const index = this.history.findIndex(op => op.id === id);
             if (index !== -1) {
+                console.log(`[CLIENT] Found op in history. Removing...`);
                 this.history.splice(index, 1);
                 // Redraw all 
                 this.clear();
                 this.history.forEach(op => {
                     this.drawPath(op.userId, op.path, op.color, op.width, op.tool);
                 });
+            } else {
+                console.warn(`[CLIENT] Op ID ${id} NOT found in local history! (Sync mismatch?)`);
+                // Force resync if we miss an update?
+                // this.socket.emit('request-resync'); 
             }
         });
 

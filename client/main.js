@@ -3,7 +3,9 @@ import { Canvas } from './canvas.js';
 
 
 const getPersistentUserId = () => {
-    let id = localStorage.getItem('userId');
+    // We use sessionStorage so that multiple tabs can act as different users,
+    // but a page refresh maintains the session (so you can still undo).
+    let id = sessionStorage.getItem('userId');
     if (!id) {
         // Use crypto.randomUUID if available for collision-proof IDs
         if (window.crypto && window.crypto.randomUUID) {
@@ -12,7 +14,7 @@ const getPersistentUserId = () => {
             // Fallback for older browsers
             id = Date.now().toString(36) + Math.random().toString(36).substr(2);
         }
-        localStorage.setItem('userId', id);
+        sessionStorage.setItem('userId', id);
     }
     return id;
 };

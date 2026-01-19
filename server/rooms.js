@@ -22,6 +22,14 @@ class RoomManager {
             this.createRoom(roomId);
         }
         const room = this.rooms.get(roomId);
+
+        // If this room was scheduled for deletion, cancel it because someone joined!
+        if (room.cleanupTimeout) {
+            console.log(`[RoomManager] User joined empty room ${roomId}. Cancelling cleanup.`);
+            clearTimeout(room.cleanupTimeout);
+            room.cleanupTimeout = null;
+        }
+
         room.users.set(socketId, user);
         return room;
     }
@@ -31,6 +39,24 @@ class RoomManager {
         const room = this.rooms.get(roomId);
         if (room) {
             room.users.delete(socketId);
+
+            // Auto-cleanup: If room is empty, delete it after a delay
+            if (room.users.size === 0) {
+                // Clear any existing timeout (if user rejoined and left again quickly)
+                if (room.cleanupTimeout) {
+                    clearTimeout(room.cleanupTimeout);
+                }
+
+                console.log(`[RoomManager] Room ${roomId} is empty. Scheduling cleanup in 5s...`);
+                room.cleanupTimeout = setTimeout(() => {
+                    if (room.users.size === 0) {
+                        console.log(`[RoomManager] Deleting empty room ${roomId} and clearing history.`);
+                        this.rooms.delete(roomId);
+                    } else {
+                        console.log(`[RoomManager] Room ${roomId} became active again. Cleanup cancelled.`);
+                    }
+                }, 5000); // 5 seconds grace period
+            }
         }
     }
 

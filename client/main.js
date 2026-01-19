@@ -3,10 +3,16 @@ import { Canvas } from './canvas.js';
 
 
 const getPersistentUserId = () => {
-    let id = sessionStorage.getItem('userId');
+    let id = localStorage.getItem('userId');
     if (!id) {
-        id = Date.now().toString(36) + Math.random().toString(36).substr(2);
-        sessionStorage.setItem('userId', id);
+        // Use crypto.randomUUID if available for collision-proof IDs
+        if (window.crypto && window.crypto.randomUUID) {
+            id = window.crypto.randomUUID();
+        } else {
+            // Fallback for older browsers
+            id = Date.now().toString(36) + Math.random().toString(36).substr(2);
+        }
+        localStorage.setItem('userId', id);
     }
     return id;
 };

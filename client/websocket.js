@@ -1,6 +1,7 @@
 export class SocketClient {
-    constructor() {
+    constructor(userId) {
         this.socket = io();
+        this.userId = userId;
         this.setupListeners();
     }
 
@@ -12,7 +13,8 @@ export class SocketClient {
             // Join default room for now
             this.socket.emit('join-room', {
                 roomId: 'default-room',
-                username: 'User-' + Math.floor(Math.random() * 1000)
+                username: 'User-' + Math.floor(Math.random() * 1000),
+                userId: this.userId // Transmit persistent ID
             });
         });
 

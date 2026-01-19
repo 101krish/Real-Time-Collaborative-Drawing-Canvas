@@ -79,19 +79,25 @@ io.on('connection', (socket) => {
         });
 
         socket.on('undo', () => {
+            console.log(`[SERVER] Undo request from ${socket.id}`);
             // Advanced Undo: Instead of popping the last global action, we ask the
             // DrawingState manager to find and remove the last action *by this specific user*.
             const undoneOp = DrawingState.undo(room, socket.id);
             if (undoneOp) {
+                console.log(`[SERVER] Undoing op: ${undoneOp.id}`);
                 // Optimization: Emit ONLY the ID of the operation to remove
                 io.to(roomId).emit('undo-op', { id: undoneOp.id });
+            } else {
+                console.log(`[SERVER] Nothing to undo for ${socket.id}`);
             }
         });
 
         socket.on('redo', () => {
+            console.log(`[SERVER] Redo request from ${socket.id}`);
             // User-Specific Redo
             const redoneOp = DrawingState.redo(room, socket.id);
             if (redoneOp) {
+                console.log(`[SERVER] Redoing op: ${redoneOp.id}`);
                 // Optimization: Emit ONLY the operation to add back
                 io.to(roomId).emit('redo-op', redoneOp);
             }

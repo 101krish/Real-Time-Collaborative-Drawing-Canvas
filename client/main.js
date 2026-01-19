@@ -2,8 +2,20 @@ import { SocketClient } from './websocket.js';
 import { Canvas } from './canvas.js';
 
 
+const getPersistentUserId = () => {
+    let id = localStorage.getItem('canvas_user_id');
+    if (!id) {
+        id = 'user_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+        localStorage.setItem('canvas_user_id', id);
+    }
+    return id;
+};
+
 document.addEventListener('DOMContentLoaded', () => {
-    const socketClient = new SocketClient();
+    const userId = getPersistentUserId();
+    console.log('[CLIENT] Persistent User ID:', userId);
+
+    const socketClient = new SocketClient(userId);
 
     // Pass container, not canvas
     const canvasContainer = document.getElementById('canvas-container');

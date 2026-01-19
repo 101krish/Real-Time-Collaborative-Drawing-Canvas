@@ -75,7 +75,15 @@ io.on('connection', (socket) => {
             // Broadcast cursor position for "presence" (seeing where others are).
             // We attach the user's color so the cursor matches their identity.
             if (!pos) return;
-            socket.to(roomId).emit('cursor', { userId: socket.id, pos, color: room.users.get(socket.id)?.color });
+            socket.to(roomId).emit('cursor', {
+                userId: socket.id,
+                pos,
+                color: room.users.get(socket.id)?.color,
+                username: room.users.get(socket.id)?.username
+            });
+            // DEBUG: Log checks
+            // const u = room.users.get(socket.id);
+            // console.log(`[DEBUG] Cursor from ${socket.id}, User stored:`, u.username, u);
         });
 
         socket.on('undo', () => {

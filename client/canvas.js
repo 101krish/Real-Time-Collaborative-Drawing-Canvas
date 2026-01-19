@@ -249,6 +249,7 @@ export class Canvas {
 
             const payload = {
                 type: 'draw',
+                userId: this.userId, // Include persistent userId
                 id: Date.now().toString(36) + Math.random().toString(36).substr(2),
                 path: normalizedPath,
                 color: this.colorPicker.value,

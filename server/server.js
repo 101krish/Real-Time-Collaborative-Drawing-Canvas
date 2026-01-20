@@ -28,7 +28,7 @@ app.get('/', (req, res) => {
 io.on('connection', (socket) => {
     console.log('A user connected:', socket.id);
 
-    socket.on('join-room', ({ roomId, username, userId }) => {
+    socket.on('join-room', ({ roomId, username, userId, role }) => {
         // Fallback if client doesn't send userId (though it should)
         const persistentId = userId || socket.id;
         socket.persistentId = persistentId; // Store on socket object
@@ -50,7 +50,8 @@ io.on('connection', (socket) => {
         socket.join(roomId);
         socket.currentRoomId = roomId;
 
-        const room = roomsManager.joinRoom(roomId, socket.id, { username, color: getRandomColor(), userId: persistentId });
+        const effectiveRole = role === 'VIEW_ONLY' ? 'VIEW_ONLY' : 'EDIT';
+        const room = roomsManager.joinRoom(roomId, socket.id, { username, color: getRandomColor(), userId: persistentId, role: effectiveRole });
 
         // Send current state and users
         socket.emit('load-state', { history: room.history, users: Array.from(room.users.entries()) });
@@ -69,6 +70,12 @@ io.on('connection', (socket) => {
         });
 
         socket.on('draw', (data) => {
+            const user = room.users.get(socket.id);
+            if (!user || user.role !== 'EDIT') {
+                console.warn(`[Security] Blocked 'draw' from ${user ? user.role : 'unknown'} user ${socket.id}`);
+                return;
+            }
+
             if (!data || !data.path) return;
 
             // Use persistentId for history
@@ -99,6 +106,9 @@ io.on('connection', (socket) => {
         });
 
         socket.on('undo', () => {
+            const user = room.users.get(socket.id);
+            if (!user || user.role !== 'EDIT') return;
+
             // Undo logic based on persistent ID
             const undoneOp = DrawingState.undo(room, socket.persistentId);
             if (undoneOp) {
@@ -108,11 +118,32 @@ io.on('connection', (socket) => {
         });
 
         socket.on('redo', () => {
+            const user = room.users.get(socket.id);
+            if (!user || user.role !== 'EDIT') return;
+
             // Redo logic based on persistent ID
             const redoneOp = DrawingState.redo(room, socket.persistentId);
             if (redoneOp) {
                 roomsManager.saveRooms();
                 io.to(roomId).emit('redo-op', redoneOp);
+            }
+        });
+
+        socket.on('request-role-change', (newRole) => {
+            const validRoles = ['EDIT', 'VIEW_ONLY'];
+            if (!validRoles.includes(newRole)) return;
+
+            // Update role in RoomManager
+            const success = roomsManager.updateUserRole(roomId, socket.id, newRole);
+
+            if (success) {
+                console.log(`[Role] User ${socket.id} (ID: ${socket.persistentId}) changed role to ${newRole}`);
+
+                // Notify the specific user to update their UI
+                socket.emit('role-updated', newRole);
+
+                // Notify everyone to update user list (e.g. for icons/badges)
+                io.to(roomId).emit('update-users', Array.from(roomsManager.getRoom(roomId)?.users.entries() || []));
             }
         });
 

@@ -1,10 +1,11 @@
 export class Canvas {
-    constructor(containerElement, socket, widthPicker, colorPicker, userId) {
+    constructor(containerElement, socket, widthPicker, colorPicker, userId, role) {
         this.container = containerElement;
         this.socket = socket;
         this.widthPicker = widthPicker;
         this.colorPicker = colorPicker;
         this.userId = userId;
+        this.role = role || 'EDIT';
 
         this.tool = 'brush';
         this.isDrawing = false;
@@ -193,6 +194,7 @@ export class Canvas {
     }
 
     startDrawing(e) {
+        if (this.role === 'VIEW_ONLY') return;
         this.isDrawing = true;
         const pos = this.getPos(e);
         this.currentPath = [pos];
@@ -331,5 +333,12 @@ export class Canvas {
         }
     }
 
-
+    setRole(newRole) {
+        this.role = newRole;
+        // If we switch to VIEW_ONLY while drawing, stop immediately
+        if (this.role === 'VIEW_ONLY') {
+            this.stopDrawing();
+            this.isDrawing = false;
+        }
+    }
 }

@@ -30,7 +30,9 @@ class RoomManager {
             room.cleanupTimeout = null;
         }
 
-        room.users.set(socketId, user);
+        // storage user with role
+        // user object expected to have { username, color, userId, role }
+        room.users.set(socketId, { ...user, role: user.role || 'EDIT' });
         return room;
     }
 
@@ -58,6 +60,18 @@ class RoomManager {
                 }, 5000); // 5 seconds grace period
             }
         }
+    }
+
+    updateUserRole(roomId, socketId, newRole) {
+        const room = this.rooms.get(roomId);
+        if (room) {
+            const user = room.users.get(socketId);
+            if (user) {
+                user.role = newRole;
+                return true;
+            }
+        }
+        return false;
     }
 
     getRoom(roomId) {

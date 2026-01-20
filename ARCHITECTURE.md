@@ -101,18 +101,31 @@ sequenceDiagram
     Client->>Client: Remove "op-123" & Redraw
 ```
 
-## 4. Performance Decisions
+## 4. Performance & Architecture Decisions
 
-- **Multi-Layer Architecture**: We use a separate HTML `canvas` element for each user.
-    - *Why?* This greatly simplifies the **Eraser** logic. Implementing "Erase only my drawings" on a single shared canvas would require complex pixel manipulation or masking. With layers, we simply use `globalCompositeOperation = 'destination-out'` on the specific user's layer context.
-- **Hybrid Event Streaming**:
-    - *Why?* Sending a finalized path (`draw`) ensures data integrity but feels laggy. Sending only stream points (`drawing-stream`) is fast but risky if packets drop. We use *both*: streaming for UX, and finalized paths for the source of truth.
-- **Throttling**: Cursor updates are naturally limited by the browser's event loop, preventing network flooding.
+-   **Single Shared Canvas**: We use a single HTML `canvas` element for all users.
+    -   *Why?* This enables **Global Erasing**. When a user uses the eraser tool (`destination-out`), it must erase drawings from *all* users, mimicking a real whiteboard. A multi-layer approach would prevent this natural interaction.
+    -   *Undo Support*: Despite sharing a canvas, we maintain **User-Specific Undo** by replaying the history log. If User A erases User B's drawing, and then User A undoes that action, the system replays the history without the eraser op, effectively "restoring" User B's drawing.
+
+-   **Hybrid Event Streaming**:
+    -   *Why?* Sending a finalized path (`draw`) ensures data integrity but feels laggy. Sending only stream points (`drawing-stream`) is fast but risky if packets drop. We use *both*: streaming for UX, and finalized paths for the source of truth.
 
 ## 5. Conflict Resolution
 
-In a drawing application, "conflict" typically means two users drawing over the same pixels.
+-   **Strategy**: **Temporal Ordering (Server-Authority)**.
+-   **Visuals**: Drawings utilize standard canvas compositing. Newer strokes appear on top of older ones.
+-   **History**: The server accepts `draw` events as they arrive. The order of arrival determines the "stacking order" for history replay. This effectively implements a "Last Arrived Wins" strategy for rendering order.
 
-- **Strategy**: **Layer Composition (Visual Merging)** and **Server-Authority (Temporal Ordering)**.
-- **Visuals**: Since each user has a dedicated transparent canvas layer, simultaneous strokes render independently without "z-fighting" or flickering.
-- **History**: The server accepts `draw` events as they arrive. The order of arrival determines the "stacking order" for history replay. This effectively implements a "Last Arrived Wins" strategy for rendering order, which is intuitive for a whiteboard.
+## 6. Role-Based Access Control (RBAC)
+
+We enforce a strict security model to differentiate between Editors and Viewers.
+
+*   **Roles**:
+    *   `EDIT`: Can draw, erase, undo, and redo. Default role.
+    *   `VIEW_ONLY`: Can only observe. All tools are disabled.
+*   **Enforcement**:
+    *   **Client-Side**: UI elements (tools, inputs) are disabled/hidden. Input listeners in `Canvas.js` block interactions.
+    *   **Server-Side (Critical)**: The server validates `role` context on every state-mutating event (`draw`, `undo`, `redo`). Unauthorized requests are silently rejected or logged as security warnings.
+*   **Dynamic Toggling**:
+    *   User can request a role change (View <-> Edit).
+    *   Server validates and approves the change, updating the session context and notifying the client to unlock/lock the UI.

@@ -47,8 +47,7 @@ Strict security model enforced by the server.
 
 ### Dynamic Role Switching
 *Switch between Edit and View modes instantly.*
-<!-- GIF Placeholder: User uploading GIF shortly -->
-
+![Dynamic Role Switching](assets/role-switch.gif)
 ---
 
 ## 🛠️ Architecture Overview

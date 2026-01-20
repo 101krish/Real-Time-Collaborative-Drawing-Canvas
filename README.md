@@ -108,6 +108,26 @@ We have included automated test scripts to verify the complex logic (RBAC, Undos
     node test_global_eraser.js
     ```
 
+### Manual Verification
+1.  **Open Multiple Tabs**: Open `http://localhost:3000` in two different browser tabs (or windows).
+2.  **Draw & Sync**: Draw in Tab A. Consistently check Tab B to see the drawing appear in real-time.
+3.  **Test Global Eraser**:
+    *   Draw with **User A** (Black color).
+    *   Draw with **User B** (Blue color) on top of A's drawing.
+    *   Select **Eraser** in Tab A and erase through both drawings.
+    *   Observe that *both* lines are erased in both tabs.
+4.  **Test Undo**:
+    *   Click **Undo** in Tab A. The erased parts should reappear.
+    *   Click **Undo** again in Tab A. User A's original black line should disappear, but User B's blue line should remain.
+
+---
+
+## ⚠️ Known Limitations
+
+*   **Server Memory Persistence**: Drawings are stored in server memory (RAM). Restarting the server (`npm start`) will clear the canvas history.
+*   **Mobile Touch Support**: While the canvas works on mobile, pinch-to-zoom and advanced touch gestures are not explicitly optimized.
+*   **Redo UI**: The internal architecture supports Redo, but typical usage focuses heavily on Undo. The Redo button is functional but limited to the user's last undone action.
+
 ---
 
 ## 📝 License

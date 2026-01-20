@@ -10,52 +10,40 @@ export class Canvas {
         this.tool = 'brush';
         this.isDrawing = false;
         this.currentPath = [];
-        this.layers = new Map(); // userId -> context
         this.remoteCursors = new Map();
         this.remotePaths = new Map();
         this.history = []; // Local mirror of drawing history
 
+        // Single Layer Setup
         this.layersContainer = document.getElementById('layers-container');
+        this.canvas = document.createElement('canvas');
+        this.canvas.className = 'main-canvas';
+        this.layersContainer.appendChild(this.canvas);
+        this.ctx = this.canvas.getContext('2d');
 
         this.resize();
         window.addEventListener('resize', () => this.resize());
 
         this.setupInputListeners();
         this.setupSocketListeners();
-
-
     }
 
-    // Get or create layer for a user
-    // We use a Multi-Layer Architecture where each user draws on their own transparent canvas.
-    // This allows us to implement "User-Specific Erasing" efficiently using 'destination-out'
-    // on a single layer, without affecting other users' drawings.
-    getLayer(userId) {
-        if (!this.layers.has(userId)) {
-            const canvas = document.createElement('canvas');
-            canvas.className = 'user-layer';
-            canvas.dataset.userId = userId;
-            canvas.width = this.container.clientWidth;
-            canvas.height = this.container.clientHeight;
-            this.layersContainer.appendChild(canvas);
-            const ctx = canvas.getContext('2d');
-            this.layers.set(userId, ctx);
-            return ctx;
-        }
-        return this.layers.get(userId);
+    // Get the single shared context (was getLayer)
+    getContext() {
+        return this.ctx;
     }
 
     resize() {
-        // Resize all existing layers
-        const width = this.container.clientWidth;
-        const height = this.container.clientHeight;
+        // Simple resize for single canvas
+        this.canvas.width = this.container.clientWidth;
+        this.canvas.height = this.container.clientHeight;
 
-        this.layers.forEach((ctx, userId) => {
-            // Note: resizing clears canvas. Ideally we would request a full history replay
-            // from the server here to restore state.
-            ctx.canvas.width = width;
-            ctx.canvas.height = height;
-        });
+        // Re-draw history after resize (since resize clears canvas)
+        if (this.history.length > 0) {
+            this.history.forEach(op => {
+                this.drawPath(op.userId, op.path, op.color, op.width, op.tool);
+            });
+        }
     }
 
     setupInputListeners() {
@@ -107,7 +95,7 @@ export class Canvas {
 
             // Draw line segment immediately for smooth feel
             if (path.length >= 2) {
-                const ctx = this.getLayer(data.userId);
+                const ctx = this.getContext();
 
                 ctx.beginPath();
                 const prev = path[path.length - 2];
@@ -124,11 +112,6 @@ export class Canvas {
         this.socket.on('load-state', ({ history }) => {
             console.log('[CLIENT] Loading state from server...');
             const serverHistory = history || [];
-
-            // RACE CONDITION FIX:
-            // If the user drew something BEFORE this packet arrived, "this.history" has those items.
-            // If we just do "this.history = serverHistory", we delete the user's fresh work locally.
-            // We must MERGE: Server History + (Local Items NOT in Server History).
 
             const serverIds = new Set(serverHistory.map(op => op.id));
             const localUniqueOps = this.history.filter(op => !serverIds.has(op.id));
@@ -180,8 +163,6 @@ export class Canvas {
                 });
             } else {
                 console.warn(`[CLIENT] Op ID ${id} NOT found in local history! (Sync mismatch?)`);
-                // Force resync if we miss an update?
-                // this.socket.emit('request-resync'); 
             }
         });
 
@@ -199,7 +180,7 @@ export class Canvas {
         const pos = this.getPos(e);
         this.currentPath = [pos];
 
-        const ctx = this.getLayer(this.userId);
+        const ctx = this.getContext();
         ctx.beginPath();
         ctx.moveTo(pos.x, pos.y);
 
@@ -223,7 +204,7 @@ export class Canvas {
 
         this.currentPath.push(pos);
 
-        const ctx = this.getLayer(this.userId);
+        const ctx = this.getContext();
         ctx.lineTo(pos.x, pos.y);
         ctx.stroke();
 
@@ -240,7 +221,7 @@ export class Canvas {
         if (!this.isDrawing) return;
         this.isDrawing = false;
 
-        const ctx = this.getLayer(this.userId);
+        const ctx = this.getContext();
         ctx.closePath();
 
         if (this.currentPath.length > 1) {
@@ -267,7 +248,7 @@ export class Canvas {
     drawPath(userId, path, color, width, tool) {
         if (!path || path.length < 2 || !userId) return;
 
-        const ctx = this.getLayer(userId);
+        const ctx = this.getContext();
 
         ctx.beginPath();
         this.setupContextStyle(ctx, tool === 'eraser', color, width);
@@ -306,9 +287,8 @@ export class Canvas {
     }
 
     clear() {
-        this.layers.forEach((ctx) => {
-            ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-        });
+        // Clear the single canvas
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     }
 
     updateCursor(data) {

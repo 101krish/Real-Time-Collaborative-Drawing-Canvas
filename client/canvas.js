@@ -13,9 +13,9 @@ export class Canvas {
         this.remoteCursors = new Map();
         this.remotePaths = new Map();
         this.history = []; // Local mirror of drawing history
-
-        // Single Layer Setup
         this.layersContainer = document.getElementById('layers-container');
+
+        // Main Canvas Setup
         this.canvas = document.createElement('canvas');
         this.canvas.className = 'main-canvas';
         this.layersContainer.appendChild(this.canvas);
@@ -28,7 +28,7 @@ export class Canvas {
         this.setupSocketListeners();
     }
 
-    // Get the single shared context (was getLayer)
+    // Get the shared context
     getContext() {
         return this.ctx;
     }

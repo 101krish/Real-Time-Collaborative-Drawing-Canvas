@@ -35,16 +35,11 @@ io.on('connection', (socket) => {
 
         // Leave previous room if any
         if (socket.currentRoomId) {
-            roomsManager.leaveRoom(socket.currentRoomId, socket.id); // Manager tracks by socketId for connection status?
-            // Actually, Manager probably still needs socketId for connection tracking, 
-            // but we might want to map socketId -> persistentId.
-            // For simplicity, let's just use persistentId for Drawing History attribution.
-
+            roomsManager.leaveRoom(socket.currentRoomId, socket.id);
             socket.leave(socket.currentRoomId);
+
             io.to(socket.currentRoomId).emit('update-users', Array.from(roomsManager.getRoom(socket.currentRoomId)?.users.entries() || []));
-            io.to(socket.currentRoomId).emit('user-left', persistentId); // Notify using persistent ID? Or socket ID? 
-            // Cursors are usually per-socket (if I open 2 tabs, I have 2 cursors).
-            // Let's keep cursors per socket, but drawings per persistent ID.
+            io.to(socket.currentRoomId).emit('user-left', persistentId);
         }
 
         socket.join(roomId);
@@ -95,8 +90,6 @@ io.on('connection', (socket) => {
 
         socket.on('cursor', (pos) => {
             if (!pos) return;
-            // Cursors: Use persistentId so if I refresh I "repossess" my cursor?
-            // Or keep ephemeral? If undo is persistent, cursor identity should probably match.
             socket.to(roomId).emit('cursor', {
                 userId: socket.persistentId,
                 pos,

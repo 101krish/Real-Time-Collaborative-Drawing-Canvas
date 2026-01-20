@@ -185,15 +185,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 div.style.border = '2px solid #ffcc00'; // Gold border for viewers
             }
 
-            // Highlight self
-            if (id === socketClient.socket.id) {
-                div.style.boxShadow = '0 0 0 2px #fff, 0 0 0 4px #000';
-                // Update input if empty (initial load)
-                if (!usernameInput.value && user.username.startsWith('User-')) {
-
-                }
-            }
-
             userListEl.appendChild(div);
         });
     }

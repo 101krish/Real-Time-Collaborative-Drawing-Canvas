@@ -105,7 +105,7 @@ export class Canvas {
                 this.setupContextStyle(ctx, data.tool === 'eraser', data.color, data.width);
 
                 ctx.stroke();
-                ctx.closePath();
+                // ctx.closePath(); // REMOVED: Caused start-to-end connection lines
             }
         });
 
@@ -202,12 +202,19 @@ export class Canvas {
 
         if (!this.isDrawing) return;
 
+        const prevPos = this.currentPath[this.currentPath.length - 1];
         this.currentPath.push(pos);
 
         const ctx = this.getContext();
+        ctx.beginPath();
+        ctx.moveTo(prevPos.x, prevPos.y);
         ctx.lineTo(pos.x, pos.y);
+        this.setupContextStyle(ctx, this.tool === 'eraser', this.colorPicker.value, this.widthPicker.value);
         ctx.stroke();
+        // ctx.closePath(); // REMOVED
 
+        // 2. NETWORK EMISSION (Background Sync)
+        // Then we tell the server about it.
         this.socket.emit('drawing-stream', {
             x: pos.x / this.container.clientWidth,
             y: pos.y / this.container.clientHeight,
@@ -222,7 +229,7 @@ export class Canvas {
         this.isDrawing = false;
 
         const ctx = this.getContext();
-        ctx.closePath();
+        // ctx.closePath(); // REMOVED
 
         if (this.currentPath.length > 1) {
             const normalizedPath = this.currentPath.map(p => ({
@@ -262,7 +269,7 @@ export class Canvas {
         }
 
         ctx.stroke();
-        ctx.closePath();
+        // ctx.closePath(); // REMOVED
     }
 
     setupContextStyle(ctx, isEraser, color, width) {
